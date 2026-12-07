@@ -21,9 +21,9 @@
 
 | Link                        | Interface Core     | Interface Campus   | Subnet          |
 |-----------------------------|--------------------|--------------------|-----------------|
-| Core ↔ ISP                  | Gi0/0: 203.0.113.2/30 | Gi0/0: 203.0.113.1/30 | /30          |
-| Core ↔ Router-Pusat         | Se0/3/0: 10.10.1.1/30 | Se0/3/0: 10.10.1.2/30 | /30         |
-| Core ↔ Router-Witana        | Se0/3/1: 10.10.2.1/30 | Se0/3/0: 10.10.2.2/30 | /30         |
+| Core ↔ ISP                  | Gi0/0/0: 203.0.113.2/30 | Gi0/1: 203.0.113.1/30 | /30          |
+| Core ↔ Router-Pusat         | Se0/1/0: 10.10.1.1/30 | Se0/3/0: 10.10.1.2/30 | /30         |
+| Core ↔ Router-Witana        | Se0/1/1: 10.10.2.1/30 | Se0/3/0: 10.10.2.2/30 | /30         |
 | Core ↔ Router-Viktor        | Se0/2/0: 10.10.3.1/30 | Se0/3/0: 10.10.3.2/30 | /30         |
 | Core ↔ Router-Serang        | Se0/2/1: 10.10.4.1/30 | Se0/3/0: 10.10.4.2/30 | /30         |
 
@@ -44,9 +44,9 @@
 
 | Perangkat       | Interface  | IP Address       | Fungsi                        |
 |-----------------|------------|------------------|-------------------------------|
-| Core-Router     | Gi0/0      | 203.0.113.2/30   | Uplink ke ISP                 |
-| Core-Router     | Gi0/1      | 10.0.1.1/24      | LAN ke Server farm            |
-| Core-Router     | Gi0/2      | 10.0.0.1/24      | Management VLAN               |
+| Core-Router     | Gi0/0/0    | 203.0.113.2/30   | Uplink ke ISP                 |
+| Core-Router     | Gi0/0/1    | 10.0.1.1/24      | LAN ke Server farm            |
+| Core-Router     | —          | (10.0.0.0/24 dicadangkan) | Management: ISR 4321 tidak punya Gi0/2 |
 | RADIUS-Server   | Fa0        | 10.0.1.100/24    | AAA (autentikasi WPA2-Ent)    |
 | DNS/NTP-Server  | Fa0        | 10.0.1.101/24    | Layanan jaringan              |
 

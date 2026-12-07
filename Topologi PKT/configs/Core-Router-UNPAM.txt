@@ -1,5 +1,5 @@
 ! ============================================================
-! Core-Router-UNPAM  |  Cisco 4321 / Router-PT-AC
+! Core-Router-UNPAM  |  Cisco ISR 4321 (2x NIM-2T di bay 0/1 dan 0/2)
 ! Fungsi: Hub sentral, routing ke 4 kampus + ISP, AAA ke RADIUS
 ! ============================================================
 
@@ -20,32 +20,29 @@ radius-server retransmit 3
 radius-server timeout 5
 
 ! --- Interface ke ISP ---
-interface GigabitEthernet0/0
+interface GigabitEthernet0/0/0
  description UPLINK-ISP
  ip address 203.0.113.2 255.255.255.252
  no shutdown
 
 ! --- Interface ke Server Farm (RADIUS, DNS) ---
-interface GigabitEthernet0/1
+interface GigabitEthernet0/0/1
  description LAN-SERVER-FARM
  ip address 10.0.1.1 255.255.255.0
  no shutdown
 
-! --- Interface ke Management ---
-interface GigabitEthernet0/2
- description MANAGEMENT-VLAN
- ip address 10.0.0.1 255.255.255.0
- no shutdown
+! --- Management: ISR 4321 hanya punya 2 port GE bawaan (Gi0/0/0, Gi0/0/1),
+! --- jadi Gi0/2 lama dihapus. Port ini juga tidak pernah dikabel di topologi.
 
 ! --- WAN ke Kampus Pusat ---
-interface Serial0/3/0
+interface Serial0/1/0
  description WAN-TO-UNPAM-PUSAT
  ip address 10.10.1.1 255.255.255.252
  clock rate 2000000
  no shutdown
 
 ! --- WAN ke Kampus Witana ---
-interface Serial0/3/1
+interface Serial0/1/1
  description WAN-TO-UNPAM-WITANA
  ip address 10.10.2.1 255.255.255.252
  clock rate 2000000
@@ -70,7 +67,6 @@ router ospf 1
  router-id 1.1.1.1
  network 203.0.113.0 0.0.0.3 area 0
  network 10.0.1.0 0.0.0.255 area 0
- network 10.0.0.0 0.0.0.255 area 0
  network 10.10.1.0 0.0.0.3 area 0
  network 10.10.2.0 0.0.0.3 area 0
  network 10.10.3.0 0.0.0.3 area 0
@@ -86,7 +82,7 @@ router ospf 1
 ip route 0.0.0.0 0.0.0.0 203.0.113.1
 
 ! --- NAT (overload / PAT) ---
-ip nat inside source list NAT_TRAFFIC interface GigabitEthernet0/0 overload
+ip nat inside source list NAT_TRAFFIC interface GigabitEthernet0/0/0 overload
 ip access-list standard NAT_TRAFFIC
  permit 192.168.1.0 0.0.0.255
  permit 192.168.2.0 0.0.0.255
@@ -94,13 +90,13 @@ ip access-list standard NAT_TRAFFIC
  permit 192.168.4.0 0.0.0.255
  permit 10.0.1.0 0.0.0.255
 
-interface GigabitEthernet0/0
+interface GigabitEthernet0/0/0
  ip nat outside
-interface GigabitEthernet0/1
+interface GigabitEthernet0/0/1
  ip nat inside
-interface Serial0/3/0
+interface Serial0/1/0
  ip nat inside
-interface Serial0/3/1
+interface Serial0/1/1
  ip nat inside
 interface Serial0/2/0
  ip nat inside

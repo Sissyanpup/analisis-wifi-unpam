@@ -87,10 +87,15 @@ Ikuti tabel. Nama **harus sama persis** supaya cocok dengan konfig di `configs/`
 
 PT 9.x tetap butuh modul manual untuk hal-hal berikut. Klik device → tab **Physical** → drag modul dari rak kanan.
 
-- **Semua Router 2911 & 4321**:
+- **Core-Router-UNPAM (ISR 4321)**: modul yang tersedia hanya `NIM-2T`, `NIM-COVER`, `NIM-ES2-4`, `GLC-GE-100FX`, dan `GLC-LH-SMD`. HWIC-2T **tidak** tersedia di 4321.
   - Matikan dulu power (klik switch I/O di chassis).
-  - Pasang **HWIC-2T** di slot 0 (serial WAN). Ini perlu untuk link WAN Core↔kampus.
-  - Nyalakan lagi.
+  - Lepas kedua **NIM-COVER** (penutup bay kosong).
+  - Pasang **NIM-2T** di bay **0/1** dan bay **0/2**. Hasilnya 4 port serial: `Se0/1/0`, `Se0/1/1`, `Se0/2/0`, `Se0/2/1`, satu per kampus.
+  - Nyalakan lagi, lalu cek dengan `show ip interface brief` bahwa keempat port serial itu muncul.
+  - Port Ethernet bawaan 4321 hanya dua: `Gi0/0/0` (ke ISP) dan `Gi0/0/1` (ke Core-Switch-HQ). `GLC-GE-100FX`/`GLC-LH-SMD` adalah transceiver SFP fiber dan tidak dipakai di topologi ini. `NIM-ES2-4` juga tidak dipakai, karena kedua bay sudah terisi NIM-2T.
+- **Router kampus (2911)**:
+  - Matikan power, pasang **HWIC-2T** di slot HWIC yang menghasilkan `Serial0/3/x` (nomor tengah = nomor slot). Konfig kampus memakai `Se0/3/0`.
+  - Nyalakan lagi, lalu cek dengan `show ip interface brief`. Kalau yang muncul `Se0/0/0`, pindahkan modul ke slot 3.
 - **Semua Laptop**: lepas modul Ethernet default, pasang **WPC300N** (wireless NIC).
 
 ---
@@ -104,12 +109,14 @@ Pakai mode **Automatically Choose Connection Type** (ikon petir) untuk sebagian 
 | Dari | Port | Ke | Port | Jenis |
 |---|---|---|---|---|
 | Cloud-PT | Ethernet6 | ISP-Router | Gi0/0 | Copper straight |
-| ISP-Router | Gi0/1 | Core-Router-UNPAM | Gi0/0 | Copper straight |
-| Core-Router-UNPAM | Gi0/1 | Core-Switch-HQ | Gi1/0/1 | Copper straight |
-| Core-Router-UNPAM | Se0/3/0 | Router-Viktor | Se0/3/0 | **Serial DCE** (clock di Core) |
-| Core-Router-UNPAM | Se0/3/1 | Router-Pusat | Se0/3/0 | Serial DCE |
-| Core-Router-UNPAM | Se0/2/0 | Router-Witana | Se0/3/0 | Serial DCE |
-| Core-Router-UNPAM | Se0/2/1 | Router-Serang | Se0/3/0 | Serial DCE |
+| ISP-Router | Gi0/1 | Core-Router-UNPAM | Gi0/0/0 | Copper straight |
+| Core-Router-UNPAM | Gi0/0/1 | Core-Switch-HQ | Gi1/0/1 | Copper straight |
+| Core-Router-UNPAM | Se0/1/0 (NIM-2T bay 0/1) | Router-Pusat | Se0/3/0 | **Serial DCE** (clock di Core) |
+| Core-Router-UNPAM | Se0/1/1 (NIM-2T bay 0/1) | Router-Witana | Se0/3/0 | Serial DCE |
+| Core-Router-UNPAM | Se0/2/0 (NIM-2T bay 0/2) | Router-Viktor | Se0/3/0 | Serial DCE |
+| Core-Router-UNPAM | Se0/2/1 (NIM-2T bay 0/2) | Router-Serang | Se0/3/0 | Serial DCE |
+
+> Pemetaan port serial di atas mengikuti `configs/Core-Router-UNPAM.txt` dan `IP_ADDRESSING.md` (Pusat 10.10.1.0/30, Witana 10.10.2.0/30, Viktor 10.10.3.0/30, Serang 10.10.4.0/30). Pasang ujung DCE kabel di sisi Core.
 
 ### 4.2 Server farm → Core-Switch-HQ
 
@@ -225,11 +232,11 @@ Klik tiap laptop → tab **Desktop → PC Wireless** → tab **Connect** → pil
 
 | Gejala | Penyebab biasa | Fix |
 |---|---|---|
-| Serial link down | Clock rate belum di-set di DCE | Di Core: `int Se0/3/0` → `clock rate 64000` |
+| Serial link down | Clock rate belum di-set di DCE | Di Core: `int Se0/1/0` (dan port serial lain) → `clock rate 2000000` |
 | Laptop tidak dapat IP | DHCP pool belum ada / excluded address salah | Cek `ip dhcp pool` di router kampus |
 | RADIUS auth gagal | Shared secret beda / port salah | Harus `1812` (auth) & `1813` (acct), secret sama persis |
 | OSPF neighbor tidak terbentuk | Area number beda atau network statement kurang | Semua router: `router ospf 1` → `network … area 0` |
-| Ping 8.8.8.8 timeout | NAT belum di-apply di Core atau default route hilang | `ip nat inside source list 1 interface Gi0/0 overload` + `ip route 0.0.0.0 0.0.0.0 203.0.113.1` |
+| Ping 8.8.8.8 timeout | NAT belum di-apply di Core atau default route hilang | `ip nat inside source list NAT_TRAFFIC interface Gi0/0/0 overload` + `ip route 0.0.0.0 0.0.0.0 203.0.113.1` |
 
 ---
 

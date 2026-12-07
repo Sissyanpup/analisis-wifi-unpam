@@ -1,0 +1,1218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkt>
+<PACKETTRACER5>
+  <VERSION>8.2.0</VERSION>
+  <NETWORK>
+    <TOPOLOGY>
+      <DISTANCES/>
+    </TOPOLOGY>
+    <DIMENSIONS>
+      <WIDTH>1600</WIDTH>
+      <HEIGHT>1100</HEIGHT>
+    </DIMENSIONS>
+    <DEVICES>
+      <DEVICE>
+        <NAME>Cloud-PT</NAME>
+        <TYPE>Cloud</TYPE>
+        <SUBTYPE>Cloud-PT</SUBTYPE>
+        <PLATFORM>Cloud-PT</PLATFORM>
+        <POSITION>
+          <X>760</X>
+          <Y>50</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+      </DEVICE>
+      <DEVICE>
+        <NAME>ISP-Router</NAME>
+        <TYPE>Router</TYPE>
+        <SUBTYPE>Router</SUBTYPE>
+        <PLATFORM>Router-PT</PLATFORM>
+        <POSITION>
+          <X>760</X>
+          <Y>165</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname ISP-Router
+no ip domain-lookup
+!
+interface GigabitEthernet0/0
+ description TO-INTERNET-CLOUD
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/1
+ description TO-CORE-ROUTER-UNPAM
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.2
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Core-Router-UNPAM</NAME>
+        <TYPE>Router</TYPE>
+        <SUBTYPE>Router</SUBTYPE>
+        <PLATFORM>Router-PT-AC</PLATFORM>
+        <POSITION>
+          <X>760</X>
+          <Y>290</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Core-Router-UNPAM
+no ip domain-lookup
+!
+aaa new-model
+aaa authentication dot1x default group radius
+aaa authorization network default group radius
+!
+radius-server host 10.0.1.100 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server host 10.0.1.101 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server retransmit 3
+radius-server timeout 5
+!
+interface GigabitEthernet0/0
+ description UPLINK-TO-ISP
+ ip address 203.0.113.2 255.255.255.252
+ ip nat outside
+ no shutdown
+!
+interface GigabitEthernet0/1
+ description LAN-SERVER-FARM
+ ip address 10.0.1.1 255.255.255.0
+ ip nat inside
+ no shutdown
+!
+interface Serial0/3/0
+ description WAN-TO-UNPAM-PUSAT
+ ip address 10.10.1.1 255.255.255.252
+ ip nat inside
+ clock rate 2000000
+ no shutdown
+!
+interface Serial0/3/1
+ description WAN-TO-UNPAM-WITANA
+ ip address 10.10.2.1 255.255.255.252
+ ip nat inside
+ clock rate 2000000
+ no shutdown
+!
+interface Serial0/2/0
+ description WAN-TO-UNPAM-VIKTOR
+ ip address 10.10.3.1 255.255.255.252
+ ip nat inside
+ clock rate 2000000
+ no shutdown
+!
+interface Serial0/2/1
+ description WAN-TO-UNPAM-SERANG
+ ip address 10.10.4.1 255.255.255.252
+ ip nat inside
+ clock rate 2000000
+ no shutdown
+!
+router ospf 1
+ router-id 1.1.1.1
+ network 10.0.1.0 0.0.0.255 area 0
+ network 10.10.1.0 0.0.0.3 area 0
+ network 10.10.2.0 0.0.0.3 area 0
+ network 10.10.3.0 0.0.0.3 area 0
+ network 10.10.4.0 0.0.0.3 area 0
+ network 192.168.1.0 0.0.0.255 area 0
+ network 192.168.2.0 0.0.0.255 area 0
+ network 192.168.10.0 0.0.3.255 area 0
+ network 192.168.20.0 0.0.3.255 area 0
+ network 192.168.30.0 0.0.3.255 area 0
+ network 192.168.40.0 0.0.1.255 area 0
+ network 192.168.4.0 0.0.0.255 area 0
+ default-information originate
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+!
+ip nat inside source list NAT_ALL interface GigabitEthernet0/0 overload
+ip access-list standard NAT_ALL
+ permit 192.168.0.0 0.0.255.255
+ permit 10.0.1.0 0.0.0.255
+!
+class-map match-any DOSEN-PREMIUM
+ match access-group name DOSEN-ACL
+class-map match-any MHS-GOLD
+ match access-group name MHS-ACL
+!
+policy-map UNPAM-QOS
+ class DOSEN-PREMIUM
+  bandwidth percent 30
+  priority
+ class MHS-GOLD
+  bandwidth percent 50
+  fair-queue
+ class class-default
+  fair-queue
+!
+ip access-list extended DOSEN-ACL
+ permit ip 192.168.40.0 0.0.1.255 any
+ip access-list extended MHS-ACL
+ permit ip 192.168.1.0 0.0.0.255 any
+ permit ip 192.168.2.0 0.0.0.255 any
+ permit ip 192.168.10.0 0.0.3.255 any
+ permit ip 192.168.20.0 0.0.3.255 any
+ permit ip 192.168.30.0 0.0.3.255 any
+ permit ip 192.168.4.0 0.0.0.255 any
+!
+service password-encryption
+enable secret unpam@admin2024
+username admin privilege 15 secret unpam@admin2024
+!
+line vty 0 4
+ login local
+ transport input ssh
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Core-Switch-HQ</NAME>
+        <TYPE>Switch</TYPE>
+        <SUBTYPE>Switch</SUBTYPE>
+        <PLATFORM>2960-24TT</PLATFORM>
+        <POSITION>
+          <X>1080</X>
+          <Y>390</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Core-Switch-HQ
+!
+interface FastEthernet0/1
+ description TO-CORE-ROUTER
+ no shutdown
+!
+interface FastEthernet0/2
+ description TO-RADIUS-SERVER-1
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/3
+ description TO-RADIUS-SERVER-2
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/4
+ description TO-DNS-NTP-SERVER
+ spanning-tree portfast
+ no shutdown
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>RADIUS-Server-1</NAME>
+        <TYPE>Server</TYPE>
+        <SUBTYPE>Server</SUBTYPE>
+        <PLATFORM>Server-PT</PLATFORM>
+        <POSITION>
+          <X>990</X>
+          <Y>510</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <IPCONFIG>
+          <ADDRESS>10.0.1.100</ADDRESS>
+          <MASK>255.255.255.0</MASK>
+          <GATEWAY>10.0.1.1</GATEWAY>
+        </IPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>RADIUS-Server-2</NAME>
+        <TYPE>Server</TYPE>
+        <SUBTYPE>Server</SUBTYPE>
+        <PLATFORM>Server-PT</PLATFORM>
+        <POSITION>
+          <X>1100</X>
+          <Y>510</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <IPCONFIG>
+          <ADDRESS>10.0.1.101</ADDRESS>
+          <MASK>255.255.255.0</MASK>
+          <GATEWAY>10.0.1.1</GATEWAY>
+        </IPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>DNS-NTP-Server</NAME>
+        <TYPE>Server</TYPE>
+        <SUBTYPE>Server</SUBTYPE>
+        <PLATFORM>Server-PT</PLATFORM>
+        <POSITION>
+          <X>1210</X>
+          <Y>510</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <IPCONFIG>
+          <ADDRESS>10.0.1.102</ADDRESS>
+          <MASK>255.255.255.0</MASK>
+          <GATEWAY>10.0.1.1</GATEWAY>
+        </IPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Router-Pusat</NAME>
+        <TYPE>Router</TYPE>
+        <SUBTYPE>Router</SUBTYPE>
+        <PLATFORM>Router-PT</PLATFORM>
+        <POSITION>
+          <X>100</X>
+          <Y>440</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Router-Pusat
+no ip domain-lookup
+!
+aaa new-model
+aaa authentication dot1x default group radius
+aaa authorization network default group radius
+!
+radius-server host 10.0.1.100 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server host 10.0.1.101 auth-port 1812 acct-port 1813 key unpam@radius2024
+!
+interface Serial0/3/0
+ description WAN-TO-CORE-UNPAM
+ ip address 10.10.1.2 255.255.255.252
+ ip nat outside
+ no shutdown
+!
+interface GigabitEthernet0/0
+ description LAN-KAMPUS-PUSAT
+ ip address 192.168.1.1 255.255.255.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+ no shutdown
+!
+ip dhcp pool PUSAT-POOL
+ network 192.168.1.0 255.255.255.0
+ default-router 192.168.1.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 8
+!
+ip dhcp excluded-address 192.168.1.1 192.168.1.10
+!
+router ospf 1
+ router-id 1.1.1.2
+ network 10.10.1.0 0.0.0.3 area 0
+ network 192.168.1.0 0.0.0.255 area 0
+!
+ip nat inside source list NAT_PUSAT interface Serial0/3/0 overload
+ip access-list standard NAT_PUSAT
+ permit 192.168.1.0 0.0.0.255
+!
+service password-encryption
+enable secret pusat@2024
+username admin privilege 15 secret pusat@2024
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Switch-Pusat</NAME>
+        <TYPE>Switch</TYPE>
+        <SUBTYPE>Switch</SUBTYPE>
+        <PLATFORM>2960-24TT</PLATFORM>
+        <POSITION>
+          <X>100</X>
+          <Y>570</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Switch-Pusat
+!
+interface FastEthernet0/1
+ description UPLINK-TO-ROUTER
+ no shutdown
+!
+interface FastEthernet0/2
+ description TO-AP
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/3
+ description TO-LAPTOP-1
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/4
+ description TO-LAPTOP-2
+ spanning-tree portfast
+ no shutdown
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>AP-Pusat</NAME>
+        <TYPE>AccessPoint</TYPE>
+        <SUBTYPE>AccessPoint</SUBTYPE>
+        <PLATFORM>AccessPoint-PT</PLATFORM>
+        <POSITION>
+          <X>60</X>
+          <Y>700</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <WIRELESS>
+          <SSID>Kampus-Mahasiswa</SSID>
+          <CHANNEL>1</CHANNEL>
+          <AUTH>WPA2-Enterprise</AUTH>
+          <RADIUS_SERVER>10.0.1.100</RADIUS_SERVER>
+          <RADIUS_KEY>unpam@radius2024</RADIUS_KEY>
+        </WIRELESS>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Laptop-Mhs-Pusat</NAME>
+        <TYPE>PC</TYPE>
+        <SUBTYPE>Laptop</SUBTYPE>
+        <PLATFORM>Laptop-PT</PLATFORM>
+        <POSITION>
+          <X>40</X>
+          <Y>830</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Laptop-Dosen-Pusat</NAME>
+        <TYPE>PC</TYPE>
+        <SUBTYPE>Laptop</SUBTYPE>
+        <PLATFORM>Laptop-PT</PLATFORM>
+        <POSITION>
+          <X>155</X>
+          <Y>830</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Router-Witana</NAME>
+        <TYPE>Router</TYPE>
+        <SUBTYPE>Router</SUBTYPE>
+        <PLATFORM>Router-PT</PLATFORM>
+        <POSITION>
+          <X>330</X>
+          <Y>440</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Router-Witana
+no ip domain-lookup
+!
+aaa new-model
+aaa authentication dot1x default group radius
+aaa authorization network default group radius
+!
+radius-server host 10.0.1.100 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server host 10.0.1.101 auth-port 1812 acct-port 1813 key unpam@radius2024
+!
+interface Serial0/3/0
+ description WAN-TO-CORE-UNPAM
+ ip address 10.10.2.2 255.255.255.252
+ ip nat outside
+ no shutdown
+!
+interface GigabitEthernet0/0
+ description LAN-KAMPUS-WITANA
+ ip address 192.168.2.1 255.255.255.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+ no shutdown
+!
+ip dhcp pool WITANA-POOL
+ network 192.168.2.0 255.255.255.0
+ default-router 192.168.2.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 8
+!
+ip dhcp excluded-address 192.168.2.1 192.168.2.10
+!
+router ospf 1
+ router-id 1.1.1.3
+ network 10.10.2.0 0.0.0.3 area 0
+ network 192.168.2.0 0.0.0.255 area 0
+!
+ip nat inside source list NAT_WITANA interface Serial0/3/0 overload
+ip access-list standard NAT_WITANA
+ permit 192.168.2.0 0.0.0.255
+!
+service password-encryption
+enable secret witana@2024
+username admin privilege 15 secret witana@2024
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Switch-Witana</NAME>
+        <TYPE>Switch</TYPE>
+        <SUBTYPE>Switch</SUBTYPE>
+        <PLATFORM>2960-24TT</PLATFORM>
+        <POSITION>
+          <X>330</X>
+          <Y>570</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Switch-Witana
+!
+interface FastEthernet0/1
+ description UPLINK-TO-ROUTER
+ no shutdown
+!
+interface FastEthernet0/2
+ description TO-AP
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/3
+ description TO-LAPTOP-1
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/4
+ description TO-LAPTOP-2
+ spanning-tree portfast
+ no shutdown
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>AP-Witana</NAME>
+        <TYPE>AccessPoint</TYPE>
+        <SUBTYPE>AccessPoint</SUBTYPE>
+        <PLATFORM>AccessPoint-PT</PLATFORM>
+        <POSITION>
+          <X>330</X>
+          <Y>700</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <WIRELESS>
+          <SSID>Kampus-Mahasiswa</SSID>
+          <CHANNEL>6</CHANNEL>
+          <AUTH>WPA2-Enterprise</AUTH>
+          <RADIUS_SERVER>10.0.1.100</RADIUS_SERVER>
+          <RADIUS_KEY>unpam@radius2024</RADIUS_KEY>
+        </WIRELESS>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Laptop-Mhs-Witana</NAME>
+        <TYPE>PC</TYPE>
+        <SUBTYPE>Laptop</SUBTYPE>
+        <PLATFORM>Laptop-PT</PLATFORM>
+        <POSITION>
+          <X>270</X>
+          <Y>830</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Router-Viktor</NAME>
+        <TYPE>Router</TYPE>
+        <SUBTYPE>Router</SUBTYPE>
+        <PLATFORM>Router-PT-AC</PLATFORM>
+        <POSITION>
+          <X>620</X>
+          <Y>440</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Router-Viktor
+no ip domain-lookup
+!
+aaa new-model
+aaa authentication dot1x default group radius
+aaa authorization network default group radius
+!
+radius-server host 10.0.1.100 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server host 10.0.1.101 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server retransmit 3
+radius-server timeout 5
+!
+interface Serial0/3/0
+ description WAN-TO-CORE-UNPAM
+ ip address 10.10.3.2 255.255.255.252
+ ip nat outside
+ no shutdown
+!
+interface GigabitEthernet0/0
+ description TRUNK-TO-DIST-SWITCH-VIKTOR
+ no ip address
+ no shutdown
+!
+interface GigabitEthernet0/0.10
+ description VLAN10-Mahasiswa-GdgA
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.252.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+!
+interface GigabitEthernet0/0.20
+ description VLAN20-Mahasiswa-GdgB
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.252.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+!
+interface GigabitEthernet0/0.30
+ description VLAN30-Mahasiswa-GdgC
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.252.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+!
+interface GigabitEthernet0/0.40
+ description VLAN40-Dosen
+ encapsulation dot1Q 40
+ ip address 192.168.40.1 255.255.254.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+!
+interface GigabitEthernet0/0.50
+ description VLAN50-Management
+ encapsulation dot1Q 50
+ ip address 10.3.0.1 255.255.255.0
+ ip nat inside
+!
+ip dhcp pool VIKTOR-VLAN10
+ network 192.168.10.0 255.255.252.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 4
+!
+ip dhcp pool VIKTOR-VLAN20
+ network 192.168.20.0 255.255.252.0
+ default-router 192.168.20.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 4
+!
+ip dhcp pool VIKTOR-VLAN30
+ network 192.168.30.0 255.255.252.0
+ default-router 192.168.30.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 4
+!
+ip dhcp pool VIKTOR-VLAN40-DOSEN
+ network 192.168.40.0 255.255.254.0
+ default-router 192.168.40.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 8
+!
+ip dhcp excluded-address 192.168.10.1 192.168.10.20
+ip dhcp excluded-address 192.168.20.1 192.168.20.20
+ip dhcp excluded-address 192.168.30.1 192.168.30.20
+ip dhcp excluded-address 192.168.40.1 192.168.40.20
+!
+router ospf 1
+ router-id 1.1.1.4
+ network 10.10.3.0 0.0.0.3 area 0
+ network 192.168.10.0 0.0.3.255 area 0
+ network 192.168.20.0 0.0.3.255 area 0
+ network 192.168.30.0 0.0.3.255 area 0
+ network 192.168.40.0 0.0.1.255 area 0
+ network 10.3.0.0 0.0.0.255 area 0
+!
+ip nat inside source list NAT_VIKTOR interface Serial0/3/0 overload
+ip access-list standard NAT_VIKTOR
+ permit 192.168.10.0 0.0.3.255
+ permit 192.168.20.0 0.0.3.255
+ permit 192.168.30.0 0.0.3.255
+ permit 192.168.40.0 0.0.1.255
+!
+class-map match-any DOSEN-PREMIUM
+ match access-group name DOSEN-ACL
+class-map match-any MHS-GOLD
+ match access-group name MHS-ACL
+!
+policy-map VIKTOR-QOS
+ class DOSEN-PREMIUM
+  bandwidth percent 30
+  priority
+ class MHS-GOLD
+  bandwidth percent 50
+  fair-queue
+ class class-default
+  fair-queue
+!
+ip access-list extended DOSEN-ACL
+ permit ip 192.168.40.0 0.0.1.255 any
+ip access-list extended MHS-ACL
+ permit ip 192.168.10.0 0.0.3.255 any
+ permit ip 192.168.20.0 0.0.3.255 any
+ permit ip 192.168.30.0 0.0.3.255 any
+!
+service password-encryption
+enable secret viktor@2024
+username admin privilege 15 secret viktor@2024
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Dist-Switch-Viktor</NAME>
+        <TYPE>Switch</TYPE>
+        <SUBTYPE>Switch</SUBTYPE>
+        <PLATFORM>3560-24PS</PLATFORM>
+        <POSITION>
+          <X>620</X>
+          <Y>570</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Dist-Switch-Viktor
+!
+vlan 10
+ name Mahasiswa-GdgA
+vlan 20
+ name Mahasiswa-GdgB
+vlan 30
+ name Mahasiswa-GdgC
+vlan 40
+ name Dosen-Viktor
+vlan 50
+ name Management
+!
+interface GigabitEthernet1/0/1
+ description UPLINK-TO-ROUTER-VIKTOR
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30,40,50
+ no shutdown
+!
+interface GigabitEthernet1/0/2
+ description TO-ACC-SWITCH-GDGA
+ switchport mode trunk
+ switchport trunk allowed vlan 10,50
+ no shutdown
+!
+interface GigabitEthernet1/0/3
+ description TO-ACC-SWITCH-GDGB
+ switchport mode trunk
+ switchport trunk allowed vlan 20,50
+ no shutdown
+!
+interface GigabitEthernet1/0/4
+ description TO-ACC-SWITCH-GDGC
+ switchport mode trunk
+ switchport trunk allowed vlan 30,40,50
+ no shutdown
+!
+interface Vlan10
+ ip address 192.168.10.2 255.255.252.0
+ no shutdown
+interface Vlan50
+ ip address 10.3.0.2 255.255.255.0
+ no shutdown
+!
+ip routing
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Acc-Switch-Viktor-A</NAME>
+        <TYPE>Switch</TYPE>
+        <SUBTYPE>Switch</SUBTYPE>
+        <PLATFORM>2960-24TT</PLATFORM>
+        <POSITION>
+          <X>490</X>
+          <Y>700</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Acc-Switch-Viktor-A
+!
+vlan 10
+ name Mahasiswa-GdgA
+vlan 50
+ name Management
+!
+interface FastEthernet0/1
+ description UPLINK-TO-DIST-SWITCH
+ switchport mode trunk
+ switchport trunk allowed vlan 10,50
+ no shutdown
+!
+interface FastEthernet0/2
+ description TO-AP-VIKTOR-A
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/3
+ description TO-LAPTOP-MHS-VIKTOR
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/4
+ description TO-LAPTOP-DOSEN-VIKTOR
+ switchport mode access
+ switchport access vlan 40
+ spanning-tree portfast
+ no shutdown
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Acc-Switch-Viktor-B</NAME>
+        <TYPE>Switch</TYPE>
+        <SUBTYPE>Switch</SUBTYPE>
+        <PLATFORM>2960-24TT</PLATFORM>
+        <POSITION>
+          <X>620</X>
+          <Y>700</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Acc-Switch-Viktor-B
+!
+vlan 20
+ name Mahasiswa-GdgB
+vlan 50
+ name Management
+!
+interface FastEthernet0/1
+ description UPLINK-TO-DIST-SWITCH
+ switchport mode trunk
+ switchport trunk allowed vlan 20,50
+ no shutdown
+!
+interface FastEthernet0/2
+ description TO-AP-VIKTOR-B
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/3
+ description TO-LAPTOP-MHS-VIKTOR-B
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast
+ no shutdown
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Acc-Switch-Viktor-C</NAME>
+        <TYPE>Switch</TYPE>
+        <SUBTYPE>Switch</SUBTYPE>
+        <PLATFORM>2960-24TT</PLATFORM>
+        <POSITION>
+          <X>750</X>
+          <Y>700</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Acc-Switch-Viktor-C
+!
+vlan 30
+ name Mahasiswa-GdgC
+vlan 40
+ name Dosen-Viktor
+vlan 50
+ name Management
+!
+interface FastEthernet0/1
+ description UPLINK-TO-DIST-SWITCH
+ switchport mode trunk
+ switchport trunk allowed vlan 30,40,50
+ no shutdown
+!
+interface FastEthernet0/2
+ description TO-AP-VIKTOR-C
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast
+ no shutdown
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>AP-Viktor-A</NAME>
+        <TYPE>AccessPoint</TYPE>
+        <SUBTYPE>AccessPoint</SUBTYPE>
+        <PLATFORM>AccessPoint-PT</PLATFORM>
+        <POSITION>
+          <X>490</X>
+          <Y>830</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <WIRELESS>
+          <SSID>Kampus-Mahasiswa</SSID>
+          <CHANNEL>1</CHANNEL>
+          <AUTH>WPA2-Enterprise</AUTH>
+          <RADIUS_SERVER>10.0.1.100</RADIUS_SERVER>
+          <RADIUS_KEY>unpam@radius2024</RADIUS_KEY>
+        </WIRELESS>
+      </DEVICE>
+      <DEVICE>
+        <NAME>AP-Viktor-B</NAME>
+        <TYPE>AccessPoint</TYPE>
+        <SUBTYPE>AccessPoint</SUBTYPE>
+        <PLATFORM>AccessPoint-PT</PLATFORM>
+        <POSITION>
+          <X>620</X>
+          <Y>830</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <WIRELESS>
+          <SSID>Kampus-Mahasiswa</SSID>
+          <CHANNEL>6</CHANNEL>
+          <AUTH>WPA2-Enterprise</AUTH>
+          <RADIUS_SERVER>10.0.1.100</RADIUS_SERVER>
+          <RADIUS_KEY>unpam@radius2024</RADIUS_KEY>
+        </WIRELESS>
+      </DEVICE>
+      <DEVICE>
+        <NAME>AP-Viktor-C</NAME>
+        <TYPE>AccessPoint</TYPE>
+        <SUBTYPE>AccessPoint</SUBTYPE>
+        <PLATFORM>AccessPoint-PT</PLATFORM>
+        <POSITION>
+          <X>750</X>
+          <Y>830</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <WIRELESS>
+          <SSID>Kampus-Mahasiswa</SSID>
+          <CHANNEL>11</CHANNEL>
+          <AUTH>WPA2-Enterprise</AUTH>
+          <RADIUS_SERVER>10.0.1.100</RADIUS_SERVER>
+          <RADIUS_KEY>unpam@radius2024</RADIUS_KEY>
+        </WIRELESS>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Laptop-Mhs-Viktor</NAME>
+        <TYPE>PC</TYPE>
+        <SUBTYPE>Laptop</SUBTYPE>
+        <PLATFORM>Laptop-PT</PLATFORM>
+        <POSITION>
+          <X>490</X>
+          <Y>960</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Laptop-Dosen-Viktor</NAME>
+        <TYPE>PC</TYPE>
+        <SUBTYPE>Laptop</SUBTYPE>
+        <PLATFORM>Laptop-PT</PLATFORM>
+        <POSITION>
+          <X>750</X>
+          <Y>960</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Router-Serang</NAME>
+        <TYPE>Router</TYPE>
+        <SUBTYPE>Router</SUBTYPE>
+        <PLATFORM>Router-PT</PLATFORM>
+        <POSITION>
+          <X>900</X>
+          <Y>440</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Router-Serang
+no ip domain-lookup
+!
+aaa new-model
+aaa authentication dot1x default group radius
+aaa authorization network default group radius
+!
+radius-server host 10.0.1.100 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server host 10.0.1.101 auth-port 1812 acct-port 1813 key unpam@radius2024
+!
+interface Serial0/3/0
+ description WAN-TO-CORE-UNPAM
+ ip address 10.10.4.2 255.255.255.252
+ ip nat outside
+ no shutdown
+!
+interface GigabitEthernet0/0
+ description LAN-KAMPUS-SERANG
+ ip address 192.168.4.1 255.255.255.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+ no shutdown
+!
+ip dhcp pool SERANG-POOL
+ network 192.168.4.0 255.255.255.0
+ default-router 192.168.4.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 8
+!
+ip dhcp excluded-address 192.168.4.1 192.168.4.10
+!
+router ospf 1
+ router-id 1.1.1.5
+ network 10.10.4.0 0.0.0.3 area 0
+ network 192.168.4.0 0.0.0.255 area 0
+!
+ip nat inside source list NAT_SERANG interface Serial0/3/0 overload
+ip access-list standard NAT_SERANG
+ permit 192.168.4.0 0.0.0.255
+!
+service password-encryption
+enable secret serang@2024
+username admin privilege 15 secret serang@2024
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Switch-Serang</NAME>
+        <TYPE>Switch</TYPE>
+        <SUBTYPE>Switch</SUBTYPE>
+        <PLATFORM>2960-24TT</PLATFORM>
+        <POSITION>
+          <X>900</X>
+          <Y>570</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <STARTUPCONFIG>hostname Switch-Serang
+!
+interface FastEthernet0/1
+ description UPLINK-TO-ROUTER
+ no shutdown
+!
+interface FastEthernet0/2
+ description TO-AP
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/3
+ description TO-LAPTOP-1
+ spanning-tree portfast
+ no shutdown
+!
+interface FastEthernet0/4
+ description TO-LAPTOP-2
+ spanning-tree portfast
+ no shutdown
+!
+end</STARTUPCONFIG>
+      </DEVICE>
+      <DEVICE>
+        <NAME>AP-Serang</NAME>
+        <TYPE>AccessPoint</TYPE>
+        <SUBTYPE>AccessPoint</SUBTYPE>
+        <PLATFORM>AccessPoint-PT</PLATFORM>
+        <POSITION>
+          <X>900</X>
+          <Y>700</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+        <WIRELESS>
+          <SSID>Kampus-Mahasiswa</SSID>
+          <CHANNEL>1</CHANNEL>
+          <AUTH>WPA2-Enterprise</AUTH>
+          <RADIUS_SERVER>10.0.1.100</RADIUS_SERVER>
+          <RADIUS_KEY>unpam@radius2024</RADIUS_KEY>
+        </WIRELESS>
+      </DEVICE>
+      <DEVICE>
+        <NAME>Laptop-Mhs-Serang</NAME>
+        <TYPE>PC</TYPE>
+        <SUBTYPE>Laptop</SUBTYPE>
+        <PLATFORM>Laptop-PT</PLATFORM>
+        <POSITION>
+          <X>840</X>
+          <Y>830</Y>
+          <ALTITUDE>0</ALTITUDE>
+        </POSITION>
+      </DEVICE>
+    </DEVICES>
+    <LINKS>
+      <LINK>
+        <FROMDEVICE>Cloud-PT</FROMDEVICE>
+        <TODEVICE>ISP-Router</TODEVICE>
+        <FROMPORT>Coax0</FROMPORT>
+        <TOPORT>GigabitEthernet0/0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>ISP-Router</FROMDEVICE>
+        <TODEVICE>Core-Router-UNPAM</TODEVICE>
+        <FROMPORT>GigabitEthernet0/1</FROMPORT>
+        <TOPORT>GigabitEthernet0/0</TOPORT>
+        <TYPE>Copper Cross-Over</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Core-Router-UNPAM</FROMDEVICE>
+        <TODEVICE>Core-Switch-HQ</TODEVICE>
+        <FROMPORT>GigabitEthernet0/1</FROMPORT>
+        <TOPORT>FastEthernet0/1</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Core-Switch-HQ</FROMDEVICE>
+        <TODEVICE>RADIUS-Server-1</TODEVICE>
+        <FROMPORT>FastEthernet0/2</FROMPORT>
+        <TOPORT>FastEthernet0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Core-Switch-HQ</FROMDEVICE>
+        <TODEVICE>RADIUS-Server-2</TODEVICE>
+        <FROMPORT>FastEthernet0/3</FROMPORT>
+        <TOPORT>FastEthernet0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Core-Switch-HQ</FROMDEVICE>
+        <TODEVICE>DNS-NTP-Server</TODEVICE>
+        <FROMPORT>FastEthernet0/4</FROMPORT>
+        <TOPORT>FastEthernet0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Core-Router-UNPAM</FROMDEVICE>
+        <TODEVICE>Router-Pusat</TODEVICE>
+        <FROMPORT>Serial0/3/0</FROMPORT>
+        <TOPORT>Serial0/3/0</TOPORT>
+        <TYPE>Serial DCE</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Core-Router-UNPAM</FROMDEVICE>
+        <TODEVICE>Router-Witana</TODEVICE>
+        <FROMPORT>Serial0/3/1</FROMPORT>
+        <TOPORT>Serial0/3/0</TOPORT>
+        <TYPE>Serial DCE</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Core-Router-UNPAM</FROMDEVICE>
+        <TODEVICE>Router-Viktor</TODEVICE>
+        <FROMPORT>Serial0/2/0</FROMPORT>
+        <TOPORT>Serial0/3/0</TOPORT>
+        <TYPE>Serial DCE</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Core-Router-UNPAM</FROMDEVICE>
+        <TODEVICE>Router-Serang</TODEVICE>
+        <FROMPORT>Serial0/2/1</FROMPORT>
+        <TOPORT>Serial0/3/0</TOPORT>
+        <TYPE>Serial DCE</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Router-Pusat</FROMDEVICE>
+        <TODEVICE>Switch-Pusat</TODEVICE>
+        <FROMPORT>GigabitEthernet0/0</FROMPORT>
+        <TOPORT>FastEthernet0/1</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Switch-Pusat</FROMDEVICE>
+        <TODEVICE>AP-Pusat</TODEVICE>
+        <FROMPORT>FastEthernet0/2</FROMPORT>
+        <TOPORT>Port0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Switch-Pusat</FROMDEVICE>
+        <TODEVICE>Laptop-Mhs-Pusat</TODEVICE>
+        <FROMPORT>FastEthernet0/3</FROMPORT>
+        <TOPORT>FastEthernet0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Switch-Pusat</FROMDEVICE>
+        <TODEVICE>Laptop-Dosen-Pusat</TODEVICE>
+        <FROMPORT>FastEthernet0/4</FROMPORT>
+        <TOPORT>FastEthernet0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Router-Witana</FROMDEVICE>
+        <TODEVICE>Switch-Witana</TODEVICE>
+        <FROMPORT>GigabitEthernet0/0</FROMPORT>
+        <TOPORT>FastEthernet0/1</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Switch-Witana</FROMDEVICE>
+        <TODEVICE>AP-Witana</TODEVICE>
+        <FROMPORT>FastEthernet0/2</FROMPORT>
+        <TOPORT>Port0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Switch-Witana</FROMDEVICE>
+        <TODEVICE>Laptop-Mhs-Witana</TODEVICE>
+        <FROMPORT>FastEthernet0/3</FROMPORT>
+        <TOPORT>FastEthernet0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Router-Viktor</FROMDEVICE>
+        <TODEVICE>Dist-Switch-Viktor</TODEVICE>
+        <FROMPORT>GigabitEthernet0/0</FROMPORT>
+        <TOPORT>GigabitEthernet1/0/1</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Dist-Switch-Viktor</FROMDEVICE>
+        <TODEVICE>Acc-Switch-Viktor-A</TODEVICE>
+        <FROMPORT>GigabitEthernet1/0/2</FROMPORT>
+        <TOPORT>FastEthernet0/1</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Dist-Switch-Viktor</FROMDEVICE>
+        <TODEVICE>Acc-Switch-Viktor-B</TODEVICE>
+        <FROMPORT>GigabitEthernet1/0/3</FROMPORT>
+        <TOPORT>FastEthernet0/1</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Dist-Switch-Viktor</FROMDEVICE>
+        <TODEVICE>Acc-Switch-Viktor-C</TODEVICE>
+        <FROMPORT>GigabitEthernet1/0/4</FROMPORT>
+        <TOPORT>FastEthernet0/1</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Acc-Switch-Viktor-A</FROMDEVICE>
+        <TODEVICE>AP-Viktor-A</TODEVICE>
+        <FROMPORT>FastEthernet0/2</FROMPORT>
+        <TOPORT>Port0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Acc-Switch-Viktor-B</FROMDEVICE>
+        <TODEVICE>AP-Viktor-B</TODEVICE>
+        <FROMPORT>FastEthernet0/2</FROMPORT>
+        <TOPORT>Port0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Acc-Switch-Viktor-C</FROMDEVICE>
+        <TODEVICE>AP-Viktor-C</TODEVICE>
+        <FROMPORT>FastEthernet0/2</FROMPORT>
+        <TOPORT>Port0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Acc-Switch-Viktor-A</FROMDEVICE>
+        <TODEVICE>Laptop-Mhs-Viktor</TODEVICE>
+        <FROMPORT>FastEthernet0/3</FROMPORT>
+        <TOPORT>FastEthernet0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Acc-Switch-Viktor-C</FROMDEVICE>
+        <TODEVICE>Laptop-Dosen-Viktor</TODEVICE>
+        <FROMPORT>FastEthernet0/3</FROMPORT>
+        <TOPORT>FastEthernet0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Router-Serang</FROMDEVICE>
+        <TODEVICE>Switch-Serang</TODEVICE>
+        <FROMPORT>GigabitEthernet0/0</FROMPORT>
+        <TOPORT>FastEthernet0/1</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Switch-Serang</FROMDEVICE>
+        <TODEVICE>AP-Serang</TODEVICE>
+        <FROMPORT>FastEthernet0/2</FROMPORT>
+        <TOPORT>Port0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+      <LINK>
+        <FROMDEVICE>Switch-Serang</FROMDEVICE>
+        <TODEVICE>Laptop-Mhs-Serang</TODEVICE>
+        <FROMPORT>FastEthernet0/3</FROMPORT>
+        <TOPORT>FastEthernet0</TOPORT>
+        <TYPE>Copper Straight-Through</TYPE>
+      </LINK>
+    </LINKS>
+  </NETWORK>
+</PACKETTRACER5>

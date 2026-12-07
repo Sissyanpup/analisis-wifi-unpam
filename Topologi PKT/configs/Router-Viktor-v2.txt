@@ -1,0 +1,158 @@
+! ============================================================
+! Router-Viktor v2  |  Cisco 2911
+! Kampus: UNPAM Viktor (~25.000 mhs/sesi, TI + SI + DKV)
+! Revisi: Sub-interface untuk multi-VLAN (router-on-a-stick)
+! ============================================================
+
+enable
+configure terminal
+
+hostname Router-Viktor
+no ip domain-lookup
+
+aaa new-model
+aaa authentication dot1x default group radius
+aaa authorization network default group radius
+
+! Dua RADIUS server untuk high availability
+radius-server host 10.0.1.100 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server host 10.0.1.101 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server retransmit 3
+radius-server timeout 5
+radius-server deadtime 5
+
+! --- WAN ke Core (single link) ---
+interface Serial0/3/0
+ description WAN-TO-CORE-UNPAM
+ ip address 10.10.3.2 255.255.255.252
+ ip nat outside
+ no shutdown
+
+! --- Gi0/0 trunk ke Dist-Switch (sub-interface per VLAN) ---
+interface GigabitEthernet0/0
+ description TRUNK-TO-DIST-SWITCH-VIKTOR
+ no ip address
+ no shutdown
+
+interface GigabitEthernet0/0.10
+ description VLAN10-Mahasiswa-GdgA
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.252.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+
+interface GigabitEthernet0/0.20
+ description VLAN20-Mahasiswa-GdgB
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.252.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+
+interface GigabitEthernet0/0.30
+ description VLAN30-Mahasiswa-GdgC
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.252.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+
+interface GigabitEthernet0/0.40
+ description VLAN40-Dosen
+ encapsulation dot1Q 40
+ ip address 192.168.40.1 255.255.254.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+
+interface GigabitEthernet0/0.50
+ description VLAN50-Management
+ encapsulation dot1Q 50
+ ip address 10.3.0.1 255.255.255.0
+ ip nat inside
+
+! --- DHCP Pools per VLAN ---
+! Mahasiswa: lease 4 jam (recycle cepat antar sesi reguler)
+! Dosen: lease 8 jam
+
+ip dhcp pool VIKTOR-VLAN10
+ network 192.168.10.0 255.255.252.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 4
+
+ip dhcp pool VIKTOR-VLAN20
+ network 192.168.20.0 255.255.252.0
+ default-router 192.168.20.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 4
+
+ip dhcp pool VIKTOR-VLAN30
+ network 192.168.30.0 255.255.252.0
+ default-router 192.168.30.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 4
+
+ip dhcp pool VIKTOR-VLAN40-DOSEN
+ network 192.168.40.0 255.255.254.0
+ default-router 192.168.40.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 8
+
+ip dhcp excluded-address 192.168.10.1 192.168.10.20
+ip dhcp excluded-address 192.168.20.1 192.168.20.20
+ip dhcp excluded-address 192.168.30.1 192.168.30.20
+ip dhcp excluded-address 192.168.40.1 192.168.40.20
+
+! --- NAT ---
+ip nat inside source list NAT_VIKTOR interface Serial0/3/0 overload
+ip access-list standard NAT_VIKTOR
+ permit 192.168.10.0 0.0.3.255
+ permit 192.168.20.0 0.0.3.255
+ permit 192.168.30.0 0.0.3.255
+ permit 192.168.40.0 0.0.1.255
+
+! --- QoS — DKV prioritas upload besar, TI download besar ---
+class-map match-any DOSEN-PREMIUM
+ match access-group name DOSEN-ACL
+class-map match-any MHS-GOLD
+ match access-group name MHS-ACL
+
+policy-map VIKTOR-QOS
+ class DOSEN-PREMIUM
+  bandwidth percent 30
+  priority
+ class MHS-GOLD
+  bandwidth percent 50
+  fair-queue
+ class class-default
+  fair-queue
+
+ip access-list extended DOSEN-ACL
+ permit ip 192.168.40.0 0.0.1.255 any
+ip access-list extended MHS-ACL
+ permit ip 192.168.10.0 0.0.3.255 any
+ permit ip 192.168.20.0 0.0.3.255 any
+ permit ip 192.168.30.0 0.0.3.255 any
+
+interface Serial0/3/0
+ service-policy output VIKTOR-QOS
+
+! --- Routing ---
+router ospf 1
+ router-id 1.1.1.4
+ network 10.10.3.0 0.0.0.3 area 0
+ network 192.168.10.0 0.0.3.255 area 0
+ network 192.168.20.0 0.0.3.255 area 0
+ network 192.168.30.0 0.0.3.255 area 0
+ network 192.168.40.0 0.0.1.255 area 0
+ network 10.3.0.0 0.0.0.255 area 0
+
+service password-encryption
+enable secret viktor@2024
+line vty 0 4
+ login local
+ transport input ssh
+username admin privilege 15 secret viktor@2024
+crypto key generate rsa modulus 1024
+ip ssh version 2
+
+end
+write memory

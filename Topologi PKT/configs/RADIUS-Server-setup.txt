@@ -1,0 +1,81 @@
+===================================================================
+RADIUS Server — Konfigurasi di Cisco Packet Tracer (Server-PT)
+IP: 10.0.1.100 | Gateway: 10.0.1.1
+===================================================================
+
+LANGKAH DI PACKET TRACER GUI:
+===============================
+
+1. Klik Server-PT → Tab "Services" → pilih "AAA"
+
+2. Aktifkan service AAA (toggle ON)
+
+3. Bagian "Network Configuration" — tambahkan NAS clients:
+   (Ini adalah router kampus yang boleh minta autentikasi ke RADIUS)
+
+   Client Name     | Client IP      | Server Type | Key
+   ----------------+----------------+-------------+-----------------
+   Core-Router     | 10.10.1.1      | RADIUS      | unpam@radius2024
+   Router-Pusat    | 10.10.1.2      | RADIUS      | unpam@radius2024
+   Router-Witana   | 10.10.2.2      | RADIUS      | unpam@radius2024
+   Router-Viktor   | 10.10.3.2      | RADIUS      | unpam@radius2024
+   Router-Serang   | 10.10.4.2      | RADIUS      | unpam@radius2024
+
+4. Bagian "User Setup" — tambahkan akun pengguna:
+
+   Username       | Password      | Keterangan
+   ---------------+---------------+---------------------------
+   mahasiswa01    | unpam2024     | Tier Gold — semua kampus
+   mahasiswa02    | unpam2024     | Tier Gold — semua kampus
+   mahasiswa03    | unpam2024     | Tier Gold — semua kampus
+   dosen01        | dosen@unpam   | Tier Premium — semua kampus
+   dosen02        | dosen@unpam   | Tier Premium — semua kampus
+   admin          | unpam@admin   | Admin jaringan
+
+5. Klik "Add" untuk setiap entri
+
+===================================================================
+Penjelasan mengapa 1 login bisa dipakai di 4 kampus:
+===================================================================
+- Semua router kampus menunjuk ke RADIUS yang SAMA (10.0.1.100)
+- Ketika mahasiswa connect ke AP mana pun (Pusat/Witana/Viktor/Serang),
+  AP → Router kampus → RADIUS Server → validasi → balas dengan
+  Accept/Reject + atribut (VLAN, bandwidth tier)
+- Ini yang disebut WPA2-Enterprise / 802.1X authentication
+- Mirip "eduroam" tapi skala intra-institusi
+
+===================================================================
+Alur autentikasi (yang akan kalian demo di PKT):
+===================================================================
+
+[Laptop Mahasiswa]
+      |
+      | (1) Associate ke SSID "Kampus-Mahasiswa"
+      v
+   [AP di kampus mana saja]
+      |
+      | (2) 802.1X: EAP Request/Response
+      v
+   [Router kampus]
+      |
+      | (3) RADIUS Access-Request (username, password, NAS-IP)
+      v
+   [RADIUS Server 10.0.1.100]
+      |
+      | (4) RADIUS Access-Accept / Reject
+      | (+ atribut: Session-Timeout=28800, Idle-Timeout=1800)
+      v
+   [Router kampus] → [AP] → [Laptop: Connected!]
+
+===================================================================
+Atribut RADIUS yang relevan untuk analisis disconnect:
+===================================================================
+
+Atribut                  | Nilai tipikal | Efek jika terlalu kecil
+-------------------------+---------------+------------------------
+Session-Timeout (27)     | 28800 (8 jam) | User dikick tiap N detik
+Idle-Timeout (28)        | 1800 (30 mnt) | Disconnect saat idle
+Acct-Interim-Interval    | 300 (5 mnt)   | Frekuensi accounting
+
+Jika nilai Session-Timeout = 3600 (1 jam) dan mahasiswa kuliah 2 jam
+→ akan dikick di tengah sesi → ini SALAH SATU penyebab disconnect!

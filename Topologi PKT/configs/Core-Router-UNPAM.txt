@@ -1,0 +1,151 @@
+! ============================================================
+! Core-Router-UNPAM  |  Cisco 4321 / Router-PT-AC
+! Fungsi: Hub sentral, routing ke 4 kampus + ISP, AAA ke RADIUS
+! ============================================================
+
+enable
+configure terminal
+
+hostname Core-Router-UNPAM
+no ip domain-lookup
+
+! --- AAA & RADIUS ---
+aaa new-model
+aaa authentication login default local
+aaa authentication dot1x default group radius
+aaa authorization network default group radius
+
+radius-server host 10.0.1.100 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server retransmit 3
+radius-server timeout 5
+
+! --- Interface ke ISP ---
+interface GigabitEthernet0/0
+ description UPLINK-ISP
+ ip address 203.0.113.2 255.255.255.252
+ no shutdown
+
+! --- Interface ke Server Farm (RADIUS, DNS) ---
+interface GigabitEthernet0/1
+ description LAN-SERVER-FARM
+ ip address 10.0.1.1 255.255.255.0
+ no shutdown
+
+! --- Interface ke Management ---
+interface GigabitEthernet0/2
+ description MANAGEMENT-VLAN
+ ip address 10.0.0.1 255.255.255.0
+ no shutdown
+
+! --- WAN ke Kampus Pusat ---
+interface Serial0/3/0
+ description WAN-TO-UNPAM-PUSAT
+ ip address 10.10.1.1 255.255.255.252
+ clock rate 2000000
+ no shutdown
+
+! --- WAN ke Kampus Witana ---
+interface Serial0/3/1
+ description WAN-TO-UNPAM-WITANA
+ ip address 10.10.2.1 255.255.255.252
+ clock rate 2000000
+ no shutdown
+
+! --- WAN ke Kampus Viktor ---
+interface Serial0/2/0
+ description WAN-TO-UNPAM-VIKTOR
+ ip address 10.10.3.1 255.255.255.252
+ clock rate 2000000
+ no shutdown
+
+! --- WAN ke Kampus Serang ---
+interface Serial0/2/1
+ description WAN-TO-UNPAM-SERANG
+ ip address 10.10.4.1 255.255.255.252
+ clock rate 2000000
+ no shutdown
+
+! --- Routing (OSPF) ---
+router ospf 1
+ router-id 1.1.1.1
+ network 203.0.113.0 0.0.0.3 area 0
+ network 10.0.1.0 0.0.0.255 area 0
+ network 10.0.0.0 0.0.0.255 area 0
+ network 10.10.1.0 0.0.0.3 area 0
+ network 10.10.2.0 0.0.0.3 area 0
+ network 10.10.3.0 0.0.0.3 area 0
+ network 10.10.4.0 0.0.0.3 area 0
+ ! Advertise LAN kampus (dari router masing2)
+ network 192.168.1.0 0.0.0.255 area 0
+ network 192.168.2.0 0.0.0.255 area 0
+ network 192.168.3.0 0.0.0.255 area 0
+ network 192.168.4.0 0.0.0.255 area 0
+ default-information originate
+
+! --- Default route ke ISP ---
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+
+! --- NAT (overload / PAT) ---
+ip nat inside source list NAT_TRAFFIC interface GigabitEthernet0/0 overload
+ip access-list standard NAT_TRAFFIC
+ permit 192.168.1.0 0.0.0.255
+ permit 192.168.2.0 0.0.0.255
+ permit 192.168.3.0 0.0.0.255
+ permit 192.168.4.0 0.0.0.255
+ permit 10.0.1.0 0.0.0.255
+
+interface GigabitEthernet0/0
+ ip nat outside
+interface GigabitEthernet0/1
+ ip nat inside
+interface Serial0/3/0
+ ip nat inside
+interface Serial0/3/1
+ ip nat inside
+interface Serial0/2/0
+ ip nat inside
+interface Serial0/2/1
+ ip nat inside
+
+! --- QoS Policy (Gold vs Premium) ---
+! Gold: mahasiswa → 10 Mbps per user (simulasi class-map)
+! Premium: dosen  → 50 Mbps per user
+class-map match-any GOLD-USERS
+ match access-group name GOLD-ACL
+class-map match-any PREMIUM-USERS
+ match access-group name PREMIUM-ACL
+
+policy-map UNPAM-QOS
+ class PREMIUM-USERS
+  bandwidth percent 40
+ class GOLD-USERS
+  bandwidth percent 40
+ class class-default
+  fair-queue
+
+ip access-list extended GOLD-ACL
+ remark Mahasiswa Gold tier (contoh range)
+ permit ip 192.168.1.100 0.0.0.99 any
+ permit ip 192.168.2.100 0.0.0.99 any
+ permit ip 192.168.3.100 0.0.0.99 any
+ permit ip 192.168.4.100 0.0.0.99 any
+
+ip access-list extended PREMIUM-ACL
+ remark Dosen Premium tier
+ permit ip 192.168.1.50 0.0.0.49 any
+ permit ip 192.168.2.50 0.0.0.49 any
+ permit ip 192.168.3.50 0.0.0.49 any
+ permit ip 192.168.4.50 0.0.0.49 any
+
+! --- Keamanan dasar ---
+service password-encryption
+enable secret unpam@admin2024
+line vty 0 4
+ transport input ssh
+ login local
+username admin privilege 15 secret unpam@admin2024
+crypto key generate rsa modulus 1024
+ip ssh version 2
+
+end
+write memory

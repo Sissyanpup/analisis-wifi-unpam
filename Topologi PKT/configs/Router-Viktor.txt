@@ -1,0 +1,63 @@
+! ============================================================
+! Router-Viktor  |  Cisco 2911 / Router-PT
+! Kampus: UNPAM Viktor
+! LAN: 192.168.3.0/24  |  WAN: 10.10.3.0/30
+! Catatan: kampus dengan fragmentasi SSID terbesar (11 varian)
+! ============================================================
+
+enable
+configure terminal
+
+hostname Router-Viktor
+no ip domain-lookup
+
+aaa new-model
+aaa authentication dot1x default group radius
+aaa authorization network default group radius
+
+radius-server host 10.0.1.100 auth-port 1812 acct-port 1813 key unpam@radius2024
+radius-server retransmit 3
+radius-server timeout 5
+
+interface Serial0/3/0
+ description WAN-TO-CORE-UNPAM
+ ip address 10.10.3.2 255.255.255.252
+ ip nat outside
+ no shutdown
+
+interface GigabitEthernet0/0
+ description LAN-KAMPUS-VIKTOR
+ ip address 192.168.3.1 255.255.255.0
+ ip nat inside
+ ip helper-address 10.0.1.100
+ no shutdown
+
+! Catatan Viktor: lease sangat singkat karena densitas pengguna tinggi
+! (160 BSSID, >800 scan entries) → risiko DHCP exhaustion nyata
+ip dhcp pool VIKTOR-POOL
+ network 192.168.3.0 255.255.255.0
+ default-router 192.168.3.1
+ dns-server 8.8.8.8 8.8.4.4
+ lease 0 4
+ ! 4 jam saja — recycle cepat untuk kampus padat
+
+ip dhcp excluded-address 192.168.3.1 192.168.3.10
+
+ip nat inside source list NAT_LAN interface Serial0/3/0 overload
+ip access-list standard NAT_LAN
+ permit 192.168.3.0 0.0.0.255
+
+router ospf 1
+ router-id 1.1.1.4
+ network 10.10.3.0 0.0.0.3 area 0
+ network 192.168.3.0 0.0.0.255 area 0
+
+service password-encryption
+enable secret viktor@2024
+line vty 0 4
+ login local
+ transport input ssh
+username admin privilege 15 secret viktor@2024
+
+end
+write memory
